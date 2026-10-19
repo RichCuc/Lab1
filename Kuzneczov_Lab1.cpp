@@ -9,6 +9,7 @@ using namespace std;
 
 struct Pipe
 {
+    int id=0;
     string name;
     double length;
     int diameter;
@@ -17,6 +18,7 @@ struct Pipe
 
 struct CompressorStation
 {
+    int id=0;
     string name;
     int workshopCount;
     int workshopsInOperation;
@@ -157,6 +159,7 @@ void editStation(CompressorStation &station)
 
 void savePipe(ofstream &file, Pipe pipe)
 {
+    file << pipe.id << endl;
     file << pipe.name << endl;
     file << pipe.length << endl;
     file << pipe.diameter << endl;
@@ -189,7 +192,31 @@ void saveData(const Pipe &pipe, const CompressorStation &station,
     if (stationExists)
         saveStation(file, station);
 
-    cout << "Data saved" << endl;
+    if (pipeExists && stationExists)
+        cout << "Pipe and station saved" << endl;
+    else if (pipeExists)
+        cout << "Only pipe saved" << endl;
+    else if (stationExists)
+        cout << "Only station saved" << endl;
+}
+
+void loadPipe(ifstream &file, Pipe &pipe)
+{
+    file >> pipe.id;
+    file.ignore(10000, '\n');
+    getline(file, pipe.name);
+    file >> pipe.length;
+    file >> pipe.diameter;
+    file >> pipe.repair;
+    file.ignore(10000, '\n');
+}
+
+void loadStation(ifstream &file, CompressorStation &station)
+{
+    getline(file, station.name);
+    file >> station.workshopCount;
+    file >> station.workshopsInOperation;
+    file >> station.stationClass;
 }
 
 bool loadData(Pipe &pipe, CompressorStation &station,
@@ -220,8 +247,7 @@ bool loadData(Pipe &pipe, CompressorStation &station,
 
     if (pipeLoaded)
     {
-        getline(file, loadedPipe.name);
-        file >> loadedPipe.length >> loadedPipe.diameter >> loadedPipe.repair;
+        loadPipe(file, loadedPipe);
 
         if (!file ||
             loadedPipe.name.find_first_not_of(" \t") == string::npos ||
@@ -231,16 +257,11 @@ bool loadData(Pipe &pipe, CompressorStation &station,
             cout << "File data error" << endl;
             return false;
         }
-
-        file.ignore(10000, '\n');
     }
 
     if (stationLoaded)
     {
-        getline(file, loadedStation.name);
-        file >> loadedStation.workshopCount
-             >> loadedStation.workshopsInOperation
-             >> loadedStation.stationClass;
+        loadStation(file, loadedStation);
 
         if (!file ||
             loadedStation.name.find_first_not_of(" \t") == string::npos ||
