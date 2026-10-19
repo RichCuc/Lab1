@@ -171,7 +171,8 @@ void saveStation(ofstream &file, CompressorStation station)
     file << station.stationClass << endl;
 }
 
-void saveData(Pipe pipe, CompressorStation station, bool pipeExists, bool stationExists)
+void saveData(const Pipe &pipe, const CompressorStation &station,
+              bool pipeExists, bool stationExists)
 {
     ofstream file("data.txt");
     if (!file)
@@ -179,15 +180,20 @@ void saveData(Pipe pipe, CompressorStation station, bool pipeExists, bool statio
         cout << "File error" << endl;
         return;
     }
-    file << "PIPE_STATION" << endl;
+
     file << pipeExists << " " << stationExists << endl;
-    if (pipeExists) savePipe(file, pipe);
-    if (stationExists) saveStation(file, station);
+
+    if (pipeExists)
+        savePipe(file, pipe);
+
+    if (stationExists)
+        saveStation(file, station);
+
     cout << "Data saved" << endl;
 }
 
 bool loadData(Pipe &pipe, CompressorStation &station,
-              bool &pipeExists, bool &stationExists, int choice)
+              bool &pipeExists, bool &stationExists)
 {
     ifstream file("data.txt");
     if (!file)
@@ -195,85 +201,80 @@ bool loadData(Pipe &pipe, CompressorStation &station,
         cout << "File not found" << endl;
         return false;
     }
-    Pipe loadedPipe;
-    CompressorStation loadedStation;
-    bool loadedPipeExists = false;
-    bool loadedStationExists = false;
-    string firstLine;
-    getline(file, firstLine);
-    if (firstLine == "PIPE_STATION")
-    {
-        int pipeFlag;
-        int stationFlag;
-        if (!(file >> pipeFlag >> stationFlag) ||
-            (pipeFlag != 0 && pipeFlag != 1) ||
-            (stationFlag != 0 && stationFlag != 1) ||
-            (pipeFlag == 0 && stationFlag == 0))
-        {
-            cout << "File data error" << endl;
-            return false;
-        }
-        loadedPipeExists = pipeFlag == 1;
-        loadedStationExists = stationFlag == 1;
-        file.ignore(numeric_limits<streamsize>::max(), '\n');
-    }
-    else
-    {
-        loadedPipeExists = true;
-        loadedStationExists = true;
-        file.clear();
-        file.seekg(0);
-    }
-    if (loadedPipeExists)
-    {
-        getline(file, loadedPipe.name);
-        file >> loadedPipe.length >> loadedPipe.diameter >> loadedPipe.repair;
-        file.ignore(numeric_limits<streamsize>::max(), '\n');
-    }
-    if (loadedStationExists)
-    {
-        getline(file, loadedStation.name);
-        file >> loadedStation.workshopCount >> loadedStation.workshopsInOperation
-             >> loadedStation.stationClass;
-    }
-    if (!file ||
-        (loadedPipeExists &&
-         (loadedPipe.name.empty() || !isfinite(loadedPipe.length) ||
-          loadedPipe.length <= 0 || loadedPipe.diameter <= 0)) ||
-        (loadedStationExists &&
-         (loadedStation.name.empty() || loadedStation.workshopCount < 0 ||
-          loadedStation.workshopsInOperation < 0 ||
-          loadedStation.workshopsInOperation > loadedStation.workshopCount ||
-          loadedStation.stationClass < 0)))
+
+    bool pipeLoaded;
+    bool stationLoaded;
+
+    file >> pipeLoaded >> stationLoaded;
+
+    if (!file || (!pipeLoaded && !stationLoaded))
     {
         cout << "File data error" << endl;
         return false;
     }
-    if (choice == 1 && !loadedPipeExists)
+
+    file.ignore(10000, '\n');
+
+    Pipe loadedPipe;
+    CompressorStation loadedStation;
+
+    if (pipeLoaded)
     {
-        cout << "Pipe not found in file" << endl;
-        return false;
-    }
-    if (choice == 2 && !loadedStationExists)
-    {
-        cout << "Station not found in file" << endl;
-        return false;
+        getline(file, loadedPipe.name);
+        file >> loadedPipe.length >> loadedPipe.diameter >> loadedPipe.repair;
+
+        if (!file ||
+            loadedPipe.name.find_first_not_of(" \t") == string::npos ||
+            !isfinite(loadedPipe.length) || loadedPipe.length <= 0 ||
+            loadedPipe.diameter <= 0)
+        {
+            cout << "File data error" << endl;
+            return false;
+        }
+
+        file.ignore(10000, '\n');
     }
 
-    if (choice == 1 || choice == 3)
+    if (stationLoaded)
     {
-        if (loadedPipeExists) pipe = loadedPipe;
-        pipeExists = loadedPipeExists;
+        getline(file, loadedStation.name);
+        file >> loadedStation.workshopCount
+             >> loadedStation.workshopsInOperation
+             >> loadedStation.stationClass;
+
+        if (!file ||
+            loadedStation.name.find_first_not_of(" \t") == string::npos ||
+            loadedStation.workshopCount < 0 ||
+            loadedStation.workshopsInOperation < 0 ||
+            loadedStation.workshopsInOperation > loadedStation.workshopCount ||
+            loadedStation.stationClass < 0)
+        {
+            cout << "File data error" << endl;
+            return false;
+        }
     }
-    if (choice == 2 || choice == 3)
+
+    if (pipeLoaded)
     {
-        if (loadedStationExists) station = loadedStation;
-        stationExists = loadedStationExists;
+        pipe = loadedPipe;
+        pipeExists = true;
     }
-    cout << "Data loaded" << endl;
+
+    if (stationLoaded)
+    {
+        station = loadedStation;
+        stationExists = true;
+    }
+
+    if (pipeLoaded && stationLoaded)
+        cout << "Pipe and station loaded" << endl;
+    else if (pipeLoaded)
+        cout << "Only pipe loaded" << endl;
+    else
+        cout << "Only station loaded" << endl;
+
     return true;
 }
- 
 
 int main()
 {
@@ -324,16 +325,11 @@ int main()
             case 6:
                 if (pipeExists || stationExists)
                     saveData(pipe, station, pipeExists, stationExists);
-                else cout << "Add pipe or station first" << endl;
+                else cout << "Add pipe and station first" << endl;
                 break;
             case 7:
-            {
-                int choice = readInt(
-                    "1. Load pipe\n2. Load station\n3. Load all saved objects\nEnter choice: ",
-                    "Wrong choice. Enter 1, 2 or 3: ", 1, 3);
-                loadData(pipe, station, pipeExists, stationExists, choice);
+                loadData(pipe, station, pipeExists, stationExists);
                 break;
-            }
             case 0:
                 cout << "Exit" << endl;
                 break;
