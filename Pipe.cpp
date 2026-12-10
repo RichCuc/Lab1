@@ -2,6 +2,8 @@
 #include <iostream> 
 #include <string> 
 #include <fstream>
+#include <cmath>
+#include "Utils.h"
 void Pipe::SetRemontpipe(bool peremennaya)
 {
     remontpipe = peremennaya;
@@ -17,12 +19,12 @@ void Pipe::SetNamepipe(std::string peremennaya)
 }
 void Pipe::SetDlinapipe(double peremennaya)
 {
-    if (peremennaya > 0)
+    if (std::isfinite(peremennaya) && peremennaya > 0)
         dlinapipe = peremennaya;
 }
 void Pipe::SetMmpipe(int peremennaya)
 {
-    if (peremennaya > 0)
+    if (validDiameter(peremennaya))
         mmpipe = peremennaya;
 }
 std::string Pipe::GetNamepipe() const
@@ -44,6 +46,11 @@ std::ostream& operator<<(std::ostream& out, const Pipe& pipe)
     out << "Diametr: " << pipe.GetMmpipe() << "\n";
     out << "Remont: " << pipe.GetRemontpipe() << "\n";
 
+    if (pipe.GetId1() != 0)
+        out << "Connection: KC " << pipe.GetId1() << " -> KC " << pipe.GetId2() << "\n";
+    else
+        out << "Connection: free\n";
+
     return out;
 }
 std::istream& operator>>(std::istream& in, Pipe& pipe)
@@ -56,7 +63,7 @@ std::istream& operator>>(std::istream& in, Pipe& pipe)
     std::getline(in, name);
     in >> dlina >> diametr >> remont;
 
-    if (!in || name.empty() || dlina <= 0 || diametr <= 0 ||
+    if (!in || name.empty() || !std::isfinite(dlina) || dlina <= 0 || !validDiameter(diametr) ||
         (remont != 0 && remont != 1))
     {
         in.setstate(std::ios::failbit);

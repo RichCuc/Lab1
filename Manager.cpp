@@ -2,6 +2,9 @@
 #include "Utils.h"
 #include <iostream>
 #include <fstream>
+#include <cmath>
+#include <limits>
+#include <set>
 
 
 void Manager::addPipe()
@@ -339,7 +342,10 @@ void Manager::lookKC()
         if (action == '1')
         {
             for (int id : selected)
+            {
+                deleteStationConnections(id);
                 deleteByID(kcs, id);
+            }
             std::cout << "Deleted KC: " << selected.size() << "\n";
         }
         else
@@ -392,12 +398,14 @@ void Manager::saveFile()
     for (const auto& item : pipes)
     {
         const Pipe& pipe = item.second;
-        fout << "PIPE\n";
+        fout << (pipe.GetId1() == 0 ? "PIPE\n" : "PIPE_LINK\n");
         fout << item.first << "\n";
         fout << pipe.GetNamepipe() << "\n";
         fout << pipe.GetDlinapipe() << "\n";
         fout << pipe.GetMmpipe() << "\n";
         fout << pipe.GetRemontpipe() << "\n";
+        if (pipe.GetId1() != 0)
+            fout << pipe.GetId1() << " " << pipe.GetId2() << "\n";
     }
     for (const auto& item : kcs)
     {
@@ -441,19 +449,29 @@ void Manager::loadFile()
     while (fin >> tip)
     {
         int id;
-        if (!(fin >> id) || id <= 0)
+        if (!(fin >> id) || id <= 0 || id == std::numeric_limits<int>::max())
         {
             error = true;
             break;
         }
 
-        if (tip == "PIPE")
+        if (tip == "PIPE" || tip == "PIPE_LINK")
         {
             Pipe pipe;
             if (!(fin >> pipe) || newPipes.find(id) != newPipes.end())
             {
                 error = true;
                 break;
+            }
+            if (tip == "PIPE_LINK")
+            {
+                int idIn, idOut;
+                if (!(fin >> idIn >> idOut) || idIn <= 0 || idOut <= 0 || idIn == idOut)
+                {
+                    error = true;
+                    break;
+                }
+                pipe.SetConnection(idIn, idOut);
             }
             newPipes[id] = pipe;
             if (id >= newPipeID) newPipeID = id + 1;
@@ -482,23 +500,35 @@ void Manager::loadFile()
         return;
     }
 
+    // Check connections before replacing the current network.
+    std::set<std::pair<int, int>> links;
     for (const auto& item : newPipes)
-        pipes[item.first] = item.second;
-    for (const auto& item : newKcs)
-        kcs[item.first] = item.second;
+    {
+        int idIn = item.second.GetId1();
+        int idOut = item.second.GetId2();
+        if (idIn != 0 && (!newKcs.count(idIn) || !newKcs.count(idOut) ||
+            !links.emplace(idIn, idOut).second))
+        {
+            std::cout << "File connection error!\n";
+            std::cerr << "File connection error!\n";
+            return;
+        }
+    }
+    pipes.swap(newPipes);
+    kcs.swap(newKcs);
     PipeID = newPipeID;
     KCID = newKCID;
     std::cout << "File loaded!\n";
 }
 
-bool Manager::readconsolpipe(Pipe& pipe)
+bool Manager::readconsolpipe(Pipe& pipe, int diameter)
 {
     std::string name;
     double dlina;
     int diametr, remont;
 
     std::cout << "\nRead Name Pipe: ";
-    std::cin.ignore(10000, '\n');
+    if (diameter == 0) std::cin.ignore(10000, '\n');
     if (!std::getline(std::cin, name)) return false;
     while (name.empty())
     {
@@ -510,7 +540,7 @@ bool Manager::readconsolpipe(Pipe& pipe)
     while (true)
     {
         std::cout << "Read dlina(km) Pipe: ";
-        if ((std::cin >> dlina) && dlina > 0 && std::cin.peek() == '\n')
+        if ((std::cin >> dlina) && std::isfinite(dlina) && dlina > 0 && std::cin.peek() == '\n')
             break;
         if (std::cin.eof()) return false;
         std::cout << "No! Read positive dlina: \n";
@@ -520,19 +550,21 @@ bool Manager::readconsolpipe(Pipe& pipe)
     std::cerr.precision(17);
     std::cerr << dlina << "\n";
 
-    while (true)
+    diametr = diameter;
+    while (diameter == 0)
     {
-        std::cout << "Read diametr(mm) Pipe: ";
-        if ((std::cin >> diametr) && diametr > 0 && std::cin.peek() == '\n')
+        std::cout << "Read diametr(mm) Pipe (500, 700, 1000, 1400): ";
+        if ((std::cin >> diametr) && validDiameter(diametr) && std::cin.peek() == '\n')
             break;
         if (std::cin.eof()) return false;
-        std::cout << "No! Read positive diametr: \n";
+        std::cout << "No! Read allowed diametr: \n";
         std::cin.clear();
         std::cin.ignore(10000, '\n');
     }
     std::cerr << diametr << "\n";
 
-    while (true)
+    remont = 0;
+    while (diameter == 0)
     {
         std::cout << "V remonte? Yes-1 / No-0: ";
         if ((std::cin >> remont) && (remont == 0 || remont == 1) &&

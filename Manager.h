@@ -18,7 +18,10 @@ private:
     std::vector<int> findKCByName(const std::string& name) const;
     std::vector<int> findKCByProstoi(int procent) const;
 
-    bool readconsolpipe(Pipe& pipe);
+    bool readconsolpipe(Pipe& pipe, int diameter = 0);
+    void deleteStationConnections(int id);
+    bool hasConnection(int idIn, int idOut) const;
+    bool readStationPair(int& idIn, int& idOut) const;
     bool readconsolkc(KC& kc);
 
     void showAllPipes() const;
@@ -31,4 +34,7 @@ public:
     void lookKC();
     void saveFile();
     void loadFile();
+    void connect();
+    void topologicalSort() const;
+    void lookConnections();
 };
