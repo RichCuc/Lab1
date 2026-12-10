@@ -170,3 +170,128 @@ void Manager::topologicalSort() const
     std::cout << "\n";
     std::cerr << "\n";
 }
+
+// Bellman-Ford algorithm. Free pipes and repaired pipes are not usable edges.
+void Manager::findShortestPathBellmanFord() const
+{
+    std::cerr << "Shortest path\n";
+    int startId, endId;
+    if (!readStationPair(startId, endId)) return;
+    const double infinity = std::numeric_limits<double>::infinity();
+    std::unordered_map<int, double> dist;
+    std::unordered_map<int, int> prev;
+    for (const auto& item : kcs)
+    {
+        dist[item.first] = infinity;
+        prev[item.first] = 0;
+    }
+    dist[startId] = 0.0;
+
+    for (size_t i = 1; i < kcs.size(); ++i)
+    {
+        bool changed = false;
+        for (const auto& item : pipes)
+        {
+            const Pipe& pipe = item.second;
+            int u = pipe.GetId1();
+            int v = pipe.GetId2();
+            if (u == 0) continue;
+            double weight = pipe.GetWeight();
+            if (dist[u] + weight < dist[v])
+            {
+                dist[v] = dist[u] + weight;
+                prev[v] = u;
+                changed = true;
+            }
+        }
+        if (!changed) break;
+    }
+    if (dist[endId] == infinity)
+    {
+        std::cout << "Path not found!\n";
+        std::cerr << "Path not found!\n";
+        return;
+    }
+    std::vector<int> path;
+    for (int id = endId; id != 0; id = prev.at(id))
+        path.push_back(id);
+    std::reverse(path.begin(), path.end());
+    std::cout << "Shortest path: ";
+    std::cerr << "Shortest path: ";
+    for (int id : path)
+    {
+        std::cout << id << " ";
+        std::cerr << id << " ";
+    }
+    std::cout << "\nLength: " << dist[endId] << " km\n";
+    std::cerr << "\nLength: " << dist[endId] << " km\n";
+}
+
+// Edmonds-Karp algorithm. The matrix contains residual capacities.
+void Manager::findMaxFlow() const
+{
+    std::cerr << "Max flow\n";
+    int sourceId, sinkId;
+    if (!readStationPair(sourceId, sinkId)) return;
+    if (sourceId == sinkId)
+    {
+        std::cout << "Max flow: 0 units (same KC)\n";
+        std::cerr << "Max flow: 0 units (same KC)\n";
+        return;
+    }
+
+    std::unordered_map<int, int> idToIndex;
+    int n = static_cast<int>(kcs.size());
+    int index = 0;
+    for (const auto& item : kcs)
+        idToIndex[item.first] = index++;
+
+    std::vector<std::vector<double>> capacity(n, std::vector<double>(n, 0.0));
+    for (const auto& item : pipes)
+    {
+        const Pipe& pipe = item.second;
+        if (pipe.GetId1() == 0) continue;
+        int u = idToIndex.at(pipe.GetId1());
+        int v = idToIndex.at(pipe.GetId2());
+        capacity[u][v] += pipe.GetCapacity();
+    }
+    int source = idToIndex.at(sourceId);
+    int sink = idToIndex.at(sinkId);
+    double maxFlow = 0.0;
+
+    while (true)
+    {
+        std::vector<int> parent(n, -1);
+        std::queue<int> q;
+        q.push(source);
+        parent[source] = source;
+        while (!q.empty() && parent[sink] == -1)
+        {
+            int u = q.front();
+            q.pop();
+            for (int v = 0; v < n; ++v)
+            {
+                if (parent[v] == -1 && capacity[u][v] > 0)
+                {
+                    parent[v] = u;
+                    q.push(v);
+                }
+            }
+        }
+        if (parent[sink] == -1) break;
+
+        double flow = std::numeric_limits<double>::infinity();
+        for (int v = sink; v != source; v = parent[v])
+            flow = std::min(flow, capacity[parent[v]][v]);
+
+        for (int v = sink; v != source; v = parent[v])
+        {
+            int u = parent[v];
+            capacity[u][v] -= flow;
+            capacity[v][u] += flow;
+        }
+        maxFlow += flow;
+    }
+    std::cout << "Max flow: " << maxFlow << " units\n";
+    std::cerr << "Max flow: " << maxFlow << " units\n";
+}

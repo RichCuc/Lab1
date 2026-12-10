@@ -41,6 +41,8 @@ inline void menu()
     std::cout << "7.Connect KC\n";
     std::cout << "8.Topological sort\n";
     std::cout << "9.Look connections\n";
+    std::cout << "10.Max flow\n";
+    std::cout << "11.Shortest path\n";
     std::cout << "0.Exit\n";
 }
 

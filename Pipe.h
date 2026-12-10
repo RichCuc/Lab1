@@ -20,6 +20,8 @@ public:
     std::string GetNamepipe() const;
     double GetDlinapipe() const;
     int GetMmpipe() const;
+    double GetWeight() const;
+    double GetCapacity() const;
     int GetId1() const { return id1; }
     int GetId2() const { return id2; }
     void SetConnection(int in, int out) { id1 = in; id2 = out; }

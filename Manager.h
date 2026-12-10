@@ -37,4 +37,6 @@ public:
     void connect();
     void topologicalSort() const;
     void lookConnections();
+    void findMaxFlow() const;
+    void findShortestPathBellmanFord() const;
 };

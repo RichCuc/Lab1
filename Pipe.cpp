@@ -3,6 +3,7 @@
 #include <string> 
 #include <fstream>
 #include <cmath>
+#include <limits>
 #include "Utils.h"
 void Pipe::SetRemontpipe(bool peremennaya)
 {
@@ -78,3 +79,20 @@ std::istream& operator>>(std::istream& in, Pipe& pipe)
     return in;
 }
 
+
+// Weight is the length of a working pipe in km.
+double Pipe::GetWeight() const
+{
+    if (remontpipe) return std::numeric_limits<double>::infinity();
+    return dlinapipe;
+}
+
+// Simplified capacity from the assignment. Diameter and length in metres.
+double Pipe::GetCapacity() const
+{
+    if (remontpipe || dlinapipe <= 0) return 0.0;
+    double d = mmpipe / 1000.0;
+    double l = dlinapipe * 1000.0;
+    const double coefficient = 1000.0;
+    return coefficient * std::sqrt(std::pow(d, 5)) / std::sqrt(l);
+}
